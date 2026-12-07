@@ -6,6 +6,7 @@ Node's Web Crypto implementation, which exposes the same `crypto.subtle` API as 
 | File | What it does |
 |---|---|
 | `crypto.test.js` | 30 correctness and security checks, in 6 groups: AES-GCM round trips, OpenSSL interoperability, tamper detection, RSA-OAEP key wrapping, password-protected private keys, multi-recipient attachments |
+| `protocol.test.js` | 17 checks for the forward-secrecy protocol and safety numbers: X3DH agreement and forged-prekey rejection, Double Ratchet correctness (1,000-message conversation, out-of-order), forward secrecy, post-compromise security, replay/tamper rejection, skipped-key DoS cap, safety-number consistency |
 | `benchmark.js` | Latency (p50/p95) for messages, key operations, group fan-out and attachments. Writes `results/benchmark.json` and `results/benchmark.md` |
 | `helpers.js` | Base64 helpers, bit-flipping for tamper tests, silencing expected error logs |
 

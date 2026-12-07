@@ -28,6 +28,7 @@
 - [Screenshots](#screenshots)
 - [How the encryption works](#how-the-encryption-works)
 - [Evaluation](#evaluation)
+- [Forward secrecy and safety numbers](#forward-secrecy-and-safety-numbers)
 - [Security model](#security-model)
 - [Architecture](#architecture)
 - [Run it locally](#run-it-locally)
@@ -47,7 +48,9 @@ SecureX is a WhatsApp-style chat app where **encryption happens in the browser**
 - **Group key rotation** when members change, using a per-member key envelope.
 - **Password-protected private keys**: the RSA private key is stored encrypted with a key derived from your password (PBKDF2-SHA256, 600,000 iterations).
 - **Device sessions**: each login is a device. Revoke one device or "log out everywhere" and old tokens stop working immediately.
-- **Security panel**: key fingerprints for verifying contacts, live tamper-detection demo, and a security event log.
+- **Safety numbers**: a Signal-style 60-digit number in each private chat that both people compare to rule out a key swap.
+- **Forward-secrecy protocol**: X3DH + Double Ratchet module with per-message keys and self-healing sessions, fully tested and being rolled out to the live chat ([details](#forward-secrecy-and-safety-numbers)).
+- **Security panel**: key fingerprints, safety numbers, a live tamper-detection demo, and a security event log.
 - Replies, edits, deletes, read receipts, typing indicators and presence.
 
 ---
@@ -75,7 +78,8 @@ SecureX is a WhatsApp-style chat app where **encryption happens in the browser**
 | AES-GCM | 256-bit key, 96-bit random IV, 128-bit tag | Messages, attachments, file metadata, private-key protection |
 | RSA-OAEP | 3072-bit modulus, e = 65537, SHA-256 | Wrapping AES keys for each recipient |
 | PBKDF2 | SHA-256, 600,000 iterations, 16-byte salt | Turning the password into a key that protects the RSA private key |
-| SHA-256 | | Public-key fingerprints for contact verification |
+| SHA-256 / SHA-512 | 5,200 iterations for safety numbers | Key fingerprints and safety numbers |
+| X25519, Ed25519, HKDF-SHA256, HMAC-SHA256 | | X3DH key agreement and the Double Ratchet (protocol module) |
 
 All of it uses the browser's built-in **Web Crypto API**, with no third-party crypto libraries. Private keys are created as Web Crypto key objects and never leave the device unencrypted.
 
@@ -109,7 +113,7 @@ sequenceDiagram
 Every claim above is backed by an automated test or a measurement. The suites run the **real** client crypto module (`client/src/utils/crypto.js`) and the real server middleware, and **GitHub Actions runs them on every push**.
 
 ```bash
-cd client && npm test        # 30 cryptographic correctness + security evals
+cd client && npm test        # 47 evals: crypto, X3DH + Double Ratchet, safety numbers
 cd client && npm run bench   # performance benchmark → client/evals/results/
 cd server && npm test        # 20 authentication + schema security tests
 ```
@@ -133,8 +137,15 @@ cd server && npm test        # 20 authentication + schema security tests
 | Revocation | Deleted user, "log out everywhere" (token version), revoked device | **3 / 3** rejected |
 | Server config | JWT secret shorter than 32 characters | API refuses to authenticate |
 | Zero-knowledge storage | Message schema plaintext fields; plaintext smuggled into a save | None exist; silently dropped |
+| X3DH | Same key on both sides; forged signed prekey; reused one-time prekey | Match; **rejected**; **rejected** |
+| Ratchet correctness | 1,000-message random conversation; 100 shuffled messages; delays across ratchet steps | **All** decrypt in order and out of order |
+| Forward secrecy | Steal Bob's current state, try the 20 earlier messages | **0 / 20** readable |
+| Post-compromise security | Attacker keeps a stolen state and reads along | Readable until the next round trip, then **0 / 10** readable |
+| Ratchet integrity | Flip every ciphertext byte; edit header `n`, `pn`, ratchet key; replay; wrong identities | **All** rejected; session state unchanged |
+| Ratchet DoS | Header claims 1,050 skipped messages | Rejected (cap 1,000); no memory used |
+| Safety numbers | Both devices; key swapped by server; 3 different pairs | Identical; **changes**; all distinct |
 
-**50 / 50 tests pass** (30 client evals + 20 server tests).
+**67 / 67 tests pass** (47 client evals + 20 server tests).
 
 ### Performance
 
@@ -144,11 +155,11 @@ Measured on Intel(R) Xeon(R) Processor @ 2.30GHz (4 cores), linux x64, Node v22.
 
 | Message size | Encrypt p50 | Encrypt p95 | Decrypt p50 | Decrypt p95 | Round trips / s (1 core) |
 |---|---:|---:|---:|---:|---:|
-| 100 B | 0.049 ms | 0.088 ms | 0.044 ms | 0.069 ms | 9,539 |
-| 1 KB | 0.062 ms | 0.122 ms | 0.042 ms | 0.068 ms | 8,289 |
-| 16 KB | 0.488 ms | 0.760 ms | 0.072 ms | 0.126 ms | 1,606 |
-| 256 KB | 9.89 ms | 10.46 ms | 0.909 ms | 1.12 ms | 91 |
-| 1 MB | 40.92 ms | 43.49 ms | 3.55 ms | 4.79 ms | 22 |
+| 100 B | 0.053 ms | 0.121 ms | 0.049 ms | 0.076 ms | 8,361 |
+| 1 KB | 0.066 ms | 0.147 ms | 0.046 ms | 0.074 ms | 7,679 |
+| 16 KB | 0.531 ms | 0.955 ms | 0.075 ms | 0.130 ms | 1,408 |
+| 256 KB | 9.06 ms | 10.53 ms | 0.896 ms | 1.65 ms | 98 |
+| 1 MB | 36.75 ms | 41.35 ms | 3.38 ms | 4.68 ms | 25 |
 
 Size overhead per message: 28 bytes (12-byte IV + 16-byte tag), before Base64.
 
@@ -156,36 +167,80 @@ Size overhead per message: 28 bytes (12-byte IV + 16-byte tag), before Base64.
 
 | Operation | p50 | When it happens |
 |---|---:|---|
-| RSA-3072 key pair generation | 178 ms | Once, at registration |
-| Private-key unlock (PBKDF2-SHA256, 600k iterations) | 79.58 ms | Once per login |
-| Wrap AES key for one recipient | 0.105 ms | Per recipient, per message key |
-| Unwrap AES key | 1.01 ms | Per received message key |
+| RSA-3072 key pair generation | 101 ms | Once, at registration |
+| Private-key unlock (PBKDF2-SHA256, 600k iterations) | 79.78 ms | Once per login |
+| Wrap AES key for one recipient | 0.108 ms | Per recipient, per message key |
+| Unwrap AES key | 0.887 ms | Per received message key |
 
 **Group send cost (new AES key + encrypt + wrap for every member)**
 
 | Members | p50 | p95 |
 |---:|---:|---:|
-| 2 | 0.231 ms | 0.324 ms |
-| 5 | 0.337 ms | 0.466 ms |
-| 10 | 0.533 ms | 0.841 ms |
-| 25 | 1.16 ms | 2.07 ms |
-| 50 | 2.48 ms | 3.96 ms |
+| 2 | 0.232 ms | 0.333 ms |
+| 5 | 0.370 ms | 0.938 ms |
+| 10 | 0.492 ms | 0.865 ms |
+| 25 | 0.945 ms | 1.20 ms |
+| 50 | 1.77 ms | 2.72 ms |
 
 **Encrypted attachments**
 
 | File size | Encrypt p50 | Decrypt p50 | Throughput |
 |---|---:|---:|---:|
-| 1 MB | 2.86 ms | 2.48 ms | 187 MB/s |
-| 10 MB | 13.99 ms | 18.56 ms | 307 MB/s |
+| 1 MB | 2.45 ms | 2.09 ms | 220 MB/s |
+| 10 MB | 10.22 ms | 18.70 ms | 346 MB/s |
+
+**Forward-secrecy protocol (X3DH + Double Ratchet, X25519 / HKDF / AES-GCM)**
+
+| Operation | p50 | When it happens |
+|---|---:|---|
+| X3DH handshake (prekeys + both sides) | 1.67 ms | Once per new conversation |
+| Ratchet message, encrypt + decrypt | 0.444 ms | Every message in a run from one sender |
+| Ratchet message with a DH ratchet step | 0.773 ms | First message after the other person replied |
+| Safety number (5,200 × SHA-512 per side) | 206 ms | When a user opens "Verify" |
 
 **What the numbers mean**
 
 - **Chat feels instant.** A normal message (≤ 1 KB) takes about 0.1 ms to encrypt and decrypt, far below the ~100 ms where people notice delay. One core handles about 8,000 round trips a second.
 - **Groups scale linearly and cheaply.** Each extra member costs one RSA wrap (~0.1 ms), so a 50-member group send stays around 2–3 ms.
 - **Login is deliberately slow.** About 80 ms of PBKDF2 per password guess is invisible to the user but makes offline brute-forcing of a stolen key blob expensive.
-- **The benchmark found a bottleneck.** For large *text* messages, encryption is ~10× slower than decryption. Profiling showed ~95% of that time is Base64 encoding of the ciphertext, not AES. Attachments skip Base64 and run at 190–270 MB/s. The encoder now uses the browser's native \`Uint8Array.toBase64()\` where available (Chrome 140+, Firefox 133+, Safari 18.2+) and falls back otherwise.
+- **Forward secrecy is cheap.** A Double Ratchet message costs under 1 ms including the per-reply X25519 exchange, and a full X3DH handshake about 2 ms.
+- **The benchmark found a bottleneck.** For large *text* messages, encryption is ~10× slower than decryption. Profiling showed ~95% of that time is Base64 encoding of the ciphertext, not AES. Attachments skip Base64 and run at hundreds of MB/s. The encoder now uses the browser's native \`Uint8Array.toBase64()\` where available (Chrome 140+, Firefox 133+, Safari 18.2+) and falls back otherwise.
 
 Your numbers will differ by machine. \`npm run bench\` writes fresh results to [\`client/evals/results/\`](client/evals/results/). Methodology: warm-up runs, then 1,000 iterations for small messages and 10–200 for the heavier operations, reporting p50/p95.
+
+---
+
+## Forward secrecy and safety numbers
+
+### Safety numbers (live)
+
+Each private chat's security panel shows a **60-digit safety number** computed from both people's public keys and user IDs, after Signal's numeric fingerprint: 5,200 rounds of SHA-512 per side, sorted so both phones show the same digits. If the server ever hands out a different key, the number changes. Compare it in person or on a call. Code: [`safetyNumber.js`](client/src/utils/protocol/safetyNumber.js), UI: [`SafetyNumberCard.jsx`](client/src/components/SafetyNumberCard.jsx).
+
+### X3DH + Double Ratchet (protocol module, being rolled out)
+
+Today's live design wraps a fresh AES key per message with the recipient's long-term RSA key. That's secure against a database thief, but if a private key ever leaks, past messages can be decrypted. SecureX now includes a full implementation of the protocol Signal uses to fix this, built only on Web Crypto:
+
+| Piece | What it does |
+|---|---|
+| [`x3dh.js`](client/src/utils/protocol/x3dh.js) | Offline key agreement from a prekey bundle (identity key, Ed25519-signed prekey, one-time prekeys) |
+| [`doubleRatchet.js`](client/src/utils/protocol/doubleRatchet.js) | New key for every message (HMAC chain) plus a new X25519 exchange on every reply (DH ratchet); skipped-key handling for out-of-order delivery; transactional state so bad messages can't corrupt a session |
+| [`primitives.js`](client/src/utils/protocol/primitives.js) | X25519, Ed25519, HKDF, HMAC, AES-256-GCM with the header bound as associated data |
+
+```mermaid
+sequenceDiagram
+    participant A as Alice
+    participant S as Server
+    participant B as Bob
+    B->>S: prekey bundle (IK, signed SPK, one-time keys)
+    A->>S: fetch bundle
+    A->>A: verify signature, X3DH → shared key
+    A->>B: header(ratchet key A1) + message 1
+    B->>B: X3DH → same key, DH ratchet
+    B->>A: header(ratchet key B1) + reply
+    Note over A,B: every reply = new DH step → old keys deleted, stolen state goes stale
+```
+
+**Status:** the module and its 17 evals are complete. It isn't yet the live message path, because switching means new message formats, a prekey API and migrating existing chats. Rollout plan: (1) upload prekey bundles at login, (2) move 1:1 chats to the ratchet, (3) move groups to Sender Keys. See [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).
 
 ---
 
@@ -205,11 +260,11 @@ Your numbers will differ by machine. \`npm run bench\` writes fresh results to [
 **What it does not protect against (honestly)**
 
 - **Metadata.** The server knows who talks to whom and when.
-- **Key authenticity.** The server hands out public keys. Comparing fingerprints in the Security panel defends against a malicious key swap, but only if users actually compare them.
-- **Forward secrecy.** A leaked private key can decrypt past messages. The Signal protocol's Double Ratchet solves this and is on the roadmap.
+- **Key authenticity.** The server hands out public keys. Safety numbers defeat a key swap, but only if users actually compare them.
+- **Forward secrecy isn't live yet.** On today's message path, a leaked RSA private key plus a database dump reveals past messages. The tested Double Ratchet module above fixes this once it's rolled out.
 - **A compromised device or browser extension** can read messages after decryption.
 
-This is a student/internship project and has not had an independent audit.
+The full threat model, with attackers, STRIDE table and accepted risks, is in [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md). This is a student/internship project and has not had an independent audit.
 
 ---
 
@@ -300,7 +355,8 @@ SecureX/
 │   │   ├── components/      # ChatLayout, group management, security panel
 │   │   ├── services/        # REST + Socket.IO clients, attachment workflow
 │   │   └── utils/           # crypto.js (core primitives), message/attachment encryption,
-│   │                        # crypto session, key fingerprints
+│   │       │                # crypto session, key fingerprints
+│   │       └── protocol/    # X3DH, Double Ratchet, safety numbers
 │   ├── evals/               # crypto correctness + security evals, benchmark, results/
 │   └── nginx.conf, Dockerfile
 ├── server/
@@ -312,6 +368,7 @@ SecureX/
 │   ├── config/              # MongoDB + Redis
 │   ├── scripts/             # Redis connectivity checks
 │   └── tests/               # JWT + schema security tests
+├── docs/THREAT_MODEL.md     # attackers, STRIDE table, accepted risks
 ├── docker-compose.yml
 └── .github/workflows/ci.yml
 ```
@@ -320,8 +377,8 @@ SecureX/
 
 ## Limitations and roadmap
 
-- **Forward secrecy** with X3DH + Double Ratchet, so a leaked key can't decrypt the past.
-- **Safety-number verification flow** (QR codes) instead of manual fingerprint comparison.
+- **Roll the Double Ratchet out** to the live 1:1 chats, then Sender Keys for groups.
+- **QR-code scanning** for safety numbers.
 - **Multi-device key sync** without exposing the private key to the server.
 - **Integration tests** against a real MongoDB + Redis in CI (Docker services).
 - Split the large `ChatLayout.jsx` into smaller components.

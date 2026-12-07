@@ -21,6 +21,12 @@ const arrayBufferToBase64 = (buffer) => {
         ? buffer
         : new Uint8Array(buffer);
 
+    // Native encoder (Chrome 140+, Firefox 133+, Safari 18.2+) is much
+    // faster than building a binary string; see client/evals/README.md.
+    if (typeof bytes.toBase64 === "function") {
+        return bytes.toBase64();
+    }
+
     let binary = "";
     const chunkSize = 0x8000;
 

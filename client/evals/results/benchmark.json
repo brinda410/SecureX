@@ -1,0 +1,104 @@
+{
+  "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cores": 4,
+    "platform": "linux x64",
+    "node": "v22.23.5",
+    "date": "2026-12-07"
+  },
+  "messages": [
+    {
+      "size": 100,
+      "encryptP50": 0.049011,
+      "encryptP95": 0.088138,
+      "decryptP50": 0.043502,
+      "decryptP95": 0.068968,
+      "roundTripsPerSec": 9539.185418813258,
+      "overheadBytes": 28
+    },
+    {
+      "size": 1024,
+      "encryptP50": 0.062198,
+      "encryptP95": 0.121506,
+      "decryptP50": 0.042214,
+      "decryptP95": 0.068142,
+      "roundTripsPerSec": 8288.669973326563,
+      "overheadBytes": 28
+    },
+    {
+      "size": 16384,
+      "encryptP50": 0.488243,
+      "encryptP95": 0.759869,
+      "decryptP50": 0.072473,
+      "decryptP95": 0.125561,
+      "roundTripsPerSec": 1606.2991780440218,
+      "overheadBytes": 28
+    },
+    {
+      "size": 262144,
+      "encryptP50": 9.887821,
+      "encryptP95": 10.458955,
+      "decryptP50": 0.908703,
+      "decryptP95": 1.115074,
+      "roundTripsPerSec": 91.49774698784245,
+      "overheadBytes": 28
+    },
+    {
+      "size": 1048576,
+      "encryptP50": 40.916882,
+      "encryptP95": 43.490889,
+      "decryptP50": 3.546272,
+      "decryptP95": 4.789259,
+      "roundTripsPerSec": 22.409514691267283,
+      "overheadBytes": 28
+    }
+  ],
+  "rsa": {
+    "keyGenP50": 178.447052,
+    "keyGenP95": 364.044444,
+    "wrapP50": 0.105408,
+    "unwrapP50": 1.00823,
+    "unlockP50": 79.584429
+  },
+  "groupFanOut": [
+    {
+      "members": 2,
+      "p50": 0.230914,
+      "p95": 0.323989
+    },
+    {
+      "members": 5,
+      "p50": 0.337489,
+      "p95": 0.465604
+    },
+    {
+      "members": 10,
+      "p50": 0.533446,
+      "p95": 0.840564
+    },
+    {
+      "members": 25,
+      "p50": 1.159637,
+      "p95": 2.065384
+    },
+    {
+      "members": 50,
+      "p50": 2.484911,
+      "p95": 3.964131
+    }
+  ],
+  "attachments": [
+    {
+      "size": 1048576,
+      "encryptP50": 2.85826,
+      "decryptP50": 2.478163,
+      "throughputMBs": 187.39144179537493
+    },
+    {
+      "size": 10485760,
+      "encryptP50": 13.987536,
+      "decryptP50": 18.555858,
+      "throughputMBs": 307.2820247328844
+    }
+  ]
+}

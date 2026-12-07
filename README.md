@@ -1,463 +1,333 @@
+<div align="center">
+
+<img src="client/public/SecureX-logo.png" alt="SecureX logo" width="96" />
+
 # SecureX
 
-### Secure End-to-End Encrypted Real-Time Messaging Platform
+**End-to-end encrypted real-time messaging. The server stores only ciphertext.**
 
-**Privacy by Design. Encryption by Default. Security at Every Layer.**
+[![CI](https://github.com/brinda410/SecureX/actions/workflows/ci.yml/badge.svg)](https://github.com/brinda410/SecureX/actions/workflows/ci.yml)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![Node.js](https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white)
+![Socket.IO](https://img.shields.io/badge/Socket.IO-4-010101?logo=socketdotio)
+![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?logo=mongodb&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-pub%2Fsub-DC382D?logo=redis&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-blue)
 
-SecureX is a full-stack, real-time messaging application built around client-side end-to-end encryption (E2EE). It uses a hybrid cryptographic architecture combining AES-256-GCM for message encryption and RSA-OAEP for cryptographic key protection. The platform supports private and group conversations, authenticated real-time communication, encrypted message storage, and application-level security controls.
+### [Live demo → secure-x-silk.vercel.app](https://secure-x-silk.vercel.app/)
 
-- **Live Application:** https://secure-x-silk.vercel.app/
+<sub>API on Render's free tier: the first request after a quiet period can take ~30–50 s.</sub>
 
-## Table of Contents
+</div>
 
-- [Overview](#overview)
-- [Key Features](#key-features)
-- [Application Screenshots](#application-screenshots)
-- [System Architecture](#system-architecture)
-- [Cryptographic Architecture](#cryptographic-architecture)
-- [Security Architecture](#security-architecture)
-- [Technology Stack](#technology-stack)
-- [Project Structure](#project-structure)
-- [Getting Started](#getting-started)
-- [Environment Configuration](#environment-configuration)
-- [Running the Application](#running-the-application)
+---
+
+## Contents
+
+- [What it does](#what-it-does)
+- [Screenshots](#screenshots)
+- [How the encryption works](#how-the-encryption-works)
+- [Evaluation](#evaluation)
+- [Security model](#security-model)
+- [Architecture](#architecture)
+- [Run it locally](#run-it-locally)
 - [Deployment](#deployment)
-- [Security Considerations](#security-considerations)
-- [Future Enhancements](#future-enhancements)
-- [License](#license)
+- [Project structure](#project-structure)
+- [Limitations and roadmap](#limitations-and-roadmap)
 
 ---
 
-## Overview
+## What it does
 
-SecureX explores the implementation of privacy-focused communication through browser-side encryption and secure backend infrastructure.
+SecureX is a WhatsApp-style chat app where **encryption happens in the browser**. Messages and files are encrypted with keys the server never sees, so a database leak exposes only ciphertext.
 
-Unlike conventional messaging architectures in which message content is transmitted to and stored by the server in plaintext, SecureX is designed to encrypt message content on the client before transmission.
-
-The backend handles authentication, conversation management, encrypted message persistence, and real-time delivery without requiring plaintext message content for its core messaging operations.
-
-The application brings together cryptographic primitives, real-time communication protocols, database persistence, and web application security practices in a single full-stack system.
-
-### Design Objectives
-
-- Protect message confidentiality through client-side encryption.
-- Separate message encryption from cryptographic key management.
-- Support both individual and group conversations.
-- Provide authenticated real-time message delivery.
-- Store encrypted message payloads rather than plaintext message content.
-- Apply security controls across authentication, API access, and communication layers.
+- **1:1 and group chats** in real time over Socket.IO, scaled across instances with a Redis adapter.
+- **Hybrid encryption**: AES-256-GCM per message, with the AES key wrapped by each recipient's RSA-OAEP-3072 public key.
+- **Encrypted attachments** (images, documents, audio, video). File contents *and* file names are encrypted.
+- **Group key rotation** when members change, using a per-member key envelope.
+- **Password-protected private keys**: the RSA private key is stored encrypted with a key derived from your password (PBKDF2-SHA256, 600,000 iterations).
+- **Device sessions**: each login is a device. Revoke one device or "log out everywhere" and old tokens stop working immediately.
+- **Security panel**: key fingerprints for verifying contacts, live tamper-detection demo, and a security event log.
+- Replies, edits, deletes, read receipts, typing indicators and presence.
 
 ---
 
-## Key Features
+## Screenshots
 
-### End-to-End Encrypted Messaging
-- Client-side message encryption before transmission.
-- AES-256-GCM authenticated encryption.
-- RSA-OAEP-based encryption key protection.
-- Message decryption performed by authorized clients.
-- Tamper detection through authenticated encryption.
-
-### Real-Time Communication
-- Socket.IO-powered real-time messaging.
-- Authenticated socket connections.
-- Conversation-based message delivery.
-- Message synchronization and read-status updates.
-
-### Group Communication
-- Group conversation creation and management.
-- Group member and administrator functionality.
-- Recipient-specific encrypted key envelopes.
-- Group encryption key rotation.
-
-### Messaging Capabilities
-- One-to-one and group conversations.
-- Text messaging.
-- Image and document attachments.
-- Audio and video file attachments.
-- Message replies and editing.
-- Message deletion and read receipts.
-- Can share links.
-
-### Authentication and Access Control
-- User registration and login.
-- JWT-based authentication.
-- Password validation.
-- Authenticated API access.
-- Protected communication sessions.
-
-### Application Security
-- Security-oriented HTTP headers through Helmet.
-- API rate limiting.
-- CORS configuration.
-- Authentication and authorization middleware.
-- Input validation and controlled request handling.
-
----
-
-## Application Screenshots
-
-Screenshots can be added to `docs/screenshots/` and referenced below.
-
-| Application Interface | Screenshot |
+| Login | Registration |
 |---|---|
-| Login | <img width="955" height="497" alt="Screenshot 2026-11-22 222310" src="https://github.com/user-attachments/assets/8ddcab99-ba75-4351-849c-395b9a0433fa" />|
-| Registration | <img width="959" height="493" alt="Screenshot 2026-11-22 222353" src="https://github.com/user-attachments/assets/4a6ba665-097a-480a-aa97-c62f14db5e10" />|
-| Main Dashboard | <img width="956" height="497" alt="Screenshot 2026-11-22 222709" src="https://github.com/user-attachments/assets/6e48b254-8fd9-432d-9d4c-06c3f1c6cea6" />|
-| Group Conversation | <img width="959" height="500" alt="Screenshot 2026-11-22 222801" src="https://github.com/user-attachments/assets/187f8ba2-2a12-40a9-8e40-aca9ad8e0554" />|
-| Security Panel |<img width="955" height="496" alt="Screenshot 2026-11-22 222831" src="https://github.com/user-attachments/assets/acd8d7a5-26c9-4088-96d4-5980e57b596f" />
-|
+| <img src="https://github.com/user-attachments/assets/8ddcab99-ba75-4351-849c-395b9a0433fa" alt="Login" /> | <img src="https://github.com/user-attachments/assets/4a6ba665-097a-480a-aa97-c62f14db5e10" alt="Registration" /> |
+
+| Chat | Group conversation |
+|---|---|
+| <img src="https://github.com/user-attachments/assets/6e48b254-8fd9-432d-9d4c-06c3f1c6cea6" alt="Main chat" /> | <img src="https://github.com/user-attachments/assets/187f8ba2-2a12-40a9-8e40-aca9ad8e0554" alt="Group chat" /> |
+
+| Security panel | Architecture |
+|---|---|
+| <img src="https://github.com/user-attachments/assets/acd8d7a5-26c9-4088-96d4-5980e57b596f" alt="Security panel" /> | <img src="https://github.com/user-attachments/assets/00925646-0457-4f86-8bb0-c18da2a9b298" alt="Architecture infographic" /> |
 
 ---
 
-## System Architecture
+## How the encryption works
 
-SecureX follows a client-server architecture with a dedicated client-side cryptographic layer.
+| Primitive | Parameters | Used for |
+|---|---|---|
+| AES-GCM | 256-bit key, 96-bit random IV, 128-bit tag | Messages, attachments, file metadata, private-key protection |
+| RSA-OAEP | 3072-bit modulus, e = 65537, SHA-256 | Wrapping AES keys for each recipient |
+| PBKDF2 | SHA-256, 600,000 iterations, 16-byte salt | Turning the password into a key that protects the RSA private key |
+| SHA-256 | | Public-key fingerprints for contact verification |
 
-### Architecture Diagram
+All of it uses the browser's built-in **Web Crypto API**, with no third-party crypto libraries. Private keys are created as Web Crypto key objects and never leave the device unencrypted.
 
-<img width="1536" height="1024" alt="SecureX System Architecture Infographic" src="https://github.com/user-attachments/assets/00925646-0457-4f86-8bb0-c18da2a9b298" />
+```mermaid
+sequenceDiagram
+    participant A as Alice's browser
+    participant S as SecureX server
+    participant B as Bob's browser
 
-### Architectural Components
+    Note over A,B: Registration (once)
+    A->>A: generate RSA-3072 key pair
+    A->>A: encrypt private key with PBKDF2(password)
+    A->>S: public key + encrypted private key
 
-| Component | Responsibility |
-|---|---|
-| React Client | User interface and conversation management |
-| Client Cryptographic Layer | Message encryption, decryption, and key handling |
-| REST API | Authentication and application operations |
-| Socket.IO | Real-time communication and message delivery |
-| Express Server | Request processing and backend application logic |
-| Authentication Middleware | JWT verification and access control |
-| MongoDB | Persistence of users, conversations, and encrypted message data |
-
----
-
-## Cryptographic Architecture
-
-SecureX uses a hybrid cryptographic approach to separate bulk message encryption from encryption key protection.
-
-### Cryptographic Algorithms
-
-| Algorithm | Purpose |
-|---|---|
-| AES-256-GCM | Authenticated message encryption |
-| RSA-OAEP-SHA256 | Encryption and protection of message encryption keys |
-| PBKDF2-SHA256 | Password-based key derivation |
-
-### Message Encryption Workflow
-
-1. The sender's client prepares the message for encryption.
-2. A symmetric AES-256 key is used to encrypt the message using AES-256-GCM.
-3. The corresponding encryption key is protected using RSA-OAEP.
-4. The encrypted message and associated cryptographic metadata are transmitted to the backend.
-5. The backend persists the encrypted payload.
-6. The recipient retrieves the encrypted message.
-7. The recipient's client uses its authorized key material to recover the AES key and decrypt the message.
-
-### Encrypted Message Data
-
-The message encryption structure includes fields such as:
-
-| Field | Description |
-|---|---|
-| `ciphertext` | Encrypted message content |
-| `iv` | Initialization vector used by AES-GCM |
-| `wrappedAESKey` | RSA-protected AES encryption key |
-| `senderWrappedAESKey` | Sender-accessible encrypted key envelope |
-| `recipientKeyEnvelopes` | Recipient-specific encrypted key material |
-| `algorithm` | Message encryption algorithm identifier |
-| `keyEncryptionAlgorithm` | Key protection algorithm identifier |
-
-**Important:** Encryption protects message content, but it does not automatically conceal all metadata. Information such as account identifiers, conversation relationships, timestamps, and communication patterns may still be processed by the application infrastructure.
-
----
-
-## Security Architecture
-
-Security is incorporated into multiple layers of the application.
-
-| Layer | Security Mechanism |
-|---|---|
-| Message confidentiality | Client-side AES-256-GCM encryption |
-| Key protection | RSA-OAEP-SHA256 |
-| Authentication | JSON Web Tokens |
-| API protection | Authentication and authorization middleware |
-| Request protection | Rate limiting |
-| HTTP security | Helmet security headers |
-| Cross-origin access | Configured CORS policy |
-| Message integrity | AES-GCM authenticated encryption |
-| Group key management | Recipient-specific key envelopes and key rotation |
-
-### OWASP Security Considerations
-
-SecureX incorporates application-level controls relevant to the OWASP Top 10 risk categories.
-
-| OWASP Risk Area | Relevant Application Controls |
-|---|---|
-| Broken Access Control | JWT authentication and protected routes |
-| Cryptographic Failures | Client-side encryption and protected key handling |
-| Injection | Input validation and controlled database operations |
-| Insecure Design | Security-oriented application and cryptographic architecture |
-| Security Misconfiguration | Helmet and controlled CORS configuration |
-| Authentication Failures | Password validation and JWT-based authentication |
-| Software and Data Integrity Failures | Authenticated encryption and controlled application dependencies |
-| Security Logging and Monitoring Failures | Logging and monitoring improvements remain an area for further development |
-
-These controls represent implementation considerations, not a claim of OWASP certification or a completed independent security audit. Security testing should be performed against the deployed application and its actual configuration.
-
----
-
-## Technology Stack
-
-### Frontend
-- React
-- Vite
-- JavaScript
-- HTML5
-- CSS3
-- Bootstrap
-
-### Backend
-- Node.js
-- Express.js
-- Socket.IO
-
-### Database
-- MongoDB Atlas
-- Mongoose
-
-### Cryptography and Authentication
-- Web Crypto API
-- AES-256-GCM
-- RSA-OAEP-SHA256
-- PBKDF2-SHA256
-- JSON Web Tokens (JWT)
-
-### Security
-- Helmet
-- Express Rate Limit
-- CORS
-- Authentication and authorization middleware
-
-### Deployment and Development
-- Git
-- GitHub
-- Vercel
-- Render
-
----
-
-## Project Structure
-
-The repository is organized into separate frontend and backend applications.
-
-```text
-Secure_Chat_Encryption/
-│
-├── client/
-│   ├── public/
-│   │   └── favicon.ico
-│   ├── src/
-│   │   ├── components/
-│   │   ├── pages/
-│   │   ├── services/
-│   │   └── ...
-│   ├── package.json
-│   └── ...
-│
-├── server/
-│   ├── controllers/
-│   ├── middleware/
-│   ├── models/
-│   ├── routes/
-│   ├── services/
-│   ├── package.json
-│   └── ...
-│
-├── docs/
-│   ├── architecture/
-│   │   └── securex-architecture.png
-│   └── screenshots/
-│
-├── README.md
-└── LICENSE
+    Note over A,B: Sending a message
+    A->>S: fetch Bob's public key
+    A->>A: new AES-256 key, encrypt text (AES-GCM)
+    A->>A: wrap AES key for Bob and for Alice (RSA-OAEP)
+    A->>S: ciphertext, IV, key envelopes
+    S-->>B: real-time delivery (Socket.IO)
+    B->>B: unwrap AES key with private key
+    B->>B: decrypt and verify tag (tamper check)
 ```
 
-*The tree is representative. Update directory names to match the actual repository structure.*
+**What the server stores for a message:** `ciphertext`, `iv`, `recipientKeyEnvelopes[] = { userId, wrappedAESKey }`, algorithm labels, sender, conversation and timestamps. There is no plaintext field in the schema, and a test enforces this.
 
 ---
 
-## Getting Started
+## Evaluation
 
-Follow these steps to run SecureX locally.
-
-### Prerequisites
-
-Install the following:
-
-- Node.js (LTS recommended)
-- npm
-- Git
-- A MongoDB Atlas account or compatible MongoDB instance
-
-### 1. Clone the Repository
+Every claim above is backed by an automated test or a measurement. The suites run the **real** client crypto module (`client/src/utils/crypto.js`) and the real server middleware, and **GitHub Actions runs them on every push**.
 
 ```bash
-git clone https://github.com/brinda410/Secure_Chat_Encryption.git
-cd Secure_Chat_Encryption
+cd client && npm test        # 30 cryptographic correctness + security evals
+cd client && npm run bench   # performance benchmark → client/evals/results/
+cd server && npm test        # 20 authentication + schema security tests
 ```
 
-### 2. Install Backend Dependencies
+### Results summary
+
+| Area | What was tested | Result |
+|---|---|---|
+| Correctness | Round-trip of empty, ASCII, Unicode/emoji, 64 KB and 1 MB messages | **5 / 5** decrypt exactly |
+| Interoperability | SecureX ⇄ OpenSSL (`node:crypto` AES-256-GCM) in both directions | **Pass**: standard format, no custom crypto |
+| IV uniqueness | 100,000 encryptions under one key | **0** repeated IVs |
+| Semantic security | Same plaintext encrypted twice | Different ciphertext and IV every time |
+| Ciphertext tampering | Flip 1 bit in every byte of ciphertext + tag | **100%** rejected |
+| IV tampering | Every one of the 96 single-bit IV changes | **96 / 96** rejected |
+| Other attacks | Truncated tag, wrong key, ciphertext spliced onto another IV | All rejected |
+| Key isolation | Third party (Eve) unwraps a key meant for Bob | Rejected, for messages and attachments |
+| Key parameters | RSA modulus, exponent, hash; PBKDF2 iterations, salt and IV sizes | 3072 / 65537 / SHA-256; 600k / 16 B / 12 B |
+| Private-key protection | Wrong password, tampered blob, salt reuse | Rejected / rejected / fresh salt every time |
+| JWT forgery | `alg: none`, HS512 swap, foreign secret, edited payload | **4 / 4** rejected |
+| Token lifecycle | Expired token, wrong issuer, wrong audience, missing device | **4 / 4** rejected |
+| Revocation | Deleted user, "log out everywhere" (token version), revoked device | **3 / 3** rejected |
+| Server config | JWT secret shorter than 32 characters | API refuses to authenticate |
+| Zero-knowledge storage | Message schema plaintext fields; plaintext smuggled into a save | None exist; silently dropped |
+
+**50 / 50 tests pass** (30 client evals + 20 server tests).
+
+### Performance
+
+Measured on Intel(R) Xeon(R) Processor @ 2.30GHz (4 cores), linux x64, Node v22.23.5, 2026-12-07.
+
+**Message encryption (AES-256-GCM, encrypt → decrypt)**
+
+| Message size | Encrypt p50 | Encrypt p95 | Decrypt p50 | Decrypt p95 | Round trips / s (1 core) |
+|---|---:|---:|---:|---:|---:|
+| 100 B | 0.049 ms | 0.088 ms | 0.044 ms | 0.069 ms | 9,539 |
+| 1 KB | 0.062 ms | 0.122 ms | 0.042 ms | 0.068 ms | 8,289 |
+| 16 KB | 0.488 ms | 0.760 ms | 0.072 ms | 0.126 ms | 1,606 |
+| 256 KB | 9.89 ms | 10.46 ms | 0.909 ms | 1.12 ms | 91 |
+| 1 MB | 40.92 ms | 43.49 ms | 3.55 ms | 4.79 ms | 22 |
+
+Size overhead per message: 28 bytes (12-byte IV + 16-byte tag), before Base64.
+
+**Key operations (RSA-OAEP-3072, PBKDF2)**
+
+| Operation | p50 | When it happens |
+|---|---:|---|
+| RSA-3072 key pair generation | 178 ms | Once, at registration |
+| Private-key unlock (PBKDF2-SHA256, 600k iterations) | 79.58 ms | Once per login |
+| Wrap AES key for one recipient | 0.105 ms | Per recipient, per message key |
+| Unwrap AES key | 1.01 ms | Per received message key |
+
+**Group send cost (new AES key + encrypt + wrap for every member)**
+
+| Members | p50 | p95 |
+|---:|---:|---:|
+| 2 | 0.231 ms | 0.324 ms |
+| 5 | 0.337 ms | 0.466 ms |
+| 10 | 0.533 ms | 0.841 ms |
+| 25 | 1.16 ms | 2.07 ms |
+| 50 | 2.48 ms | 3.96 ms |
+
+**Encrypted attachments**
+
+| File size | Encrypt p50 | Decrypt p50 | Throughput |
+|---|---:|---:|---:|
+| 1 MB | 2.86 ms | 2.48 ms | 187 MB/s |
+| 10 MB | 13.99 ms | 18.56 ms | 307 MB/s |
+
+**What the numbers mean**
+
+- **Chat feels instant.** A normal message (≤ 1 KB) takes about 0.1 ms to encrypt and decrypt, far below the ~100 ms where people notice delay. One core handles about 8,000 round trips a second.
+- **Groups scale linearly and cheaply.** Each extra member costs one RSA wrap (~0.1 ms), so a 50-member group send stays around 2–3 ms.
+- **Login is deliberately slow.** About 80 ms of PBKDF2 per password guess is invisible to the user but makes offline brute-forcing of a stolen key blob expensive.
+- **The benchmark found a bottleneck.** For large *text* messages, encryption is ~10× slower than decryption. Profiling showed ~95% of that time is Base64 encoding of the ciphertext, not AES. Attachments skip Base64 and run at 190–270 MB/s. The encoder now uses the browser's native \`Uint8Array.toBase64()\` where available (Chrome 140+, Firefox 133+, Safari 18.2+) and falls back otherwise.
+
+Your numbers will differ by machine. \`npm run bench\` writes fresh results to [\`client/evals/results/\`](client/evals/results/). Methodology: warm-up runs, then 1,000 iterations for small messages and 10–200 for the heavier operations, reporting p50/p95.
+
+---
+
+## Security model
+
+**What SecureX protects against**
+
+| Threat | Protection |
+|---|---|
+| Database breach or curious server operator | Only ciphertext and wrapped keys are stored; private keys are stored encrypted with the user's password. |
+| Message modification in transit or at rest | AES-GCM authentication tag: any change is detected and the message is refused. |
+| Stolen or forged session tokens | HS256 pinned, issuer/audience checked, 1-day expiry, per-device sessions, token versioning for instant revocation. |
+| Brute-force login | Rate limits on auth routes (Redis-backed so they hold across instances), bcrypt cost 12. |
+| Message flooding over WebSockets | Per-user, per-event Socket.IO rate limits using an atomic Redis Lua script. |
+| Common web attacks | Helmet headers, strict CORS allow-list, request size limits, ObjectId and type checks on inputs. |
+
+**What it does not protect against (honestly)**
+
+- **Metadata.** The server knows who talks to whom and when.
+- **Key authenticity.** The server hands out public keys. Comparing fingerprints in the Security panel defends against a malicious key swap, but only if users actually compare them.
+- **Forward secrecy.** A leaked private key can decrypt past messages. The Signal protocol's Double Ratchet solves this and is on the roadmap.
+- **A compromised device or browser extension** can read messages after decryption.
+
+This is a student/internship project and has not had an independent audit.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Browser["Browser (React 19 + Vite)"]
+        UI["Chat UI"] --> WC["Web Crypto layer<br/>AES-GCM · RSA-OAEP · PBKDF2"]
+    end
+
+    WC -- "HTTPS REST (JWT)" --> API
+    WC <-- "Socket.IO (JWT)" --> RT
+
+    subgraph Server["Node.js + Express 5 (Render)"]
+        API["REST API<br/>auth · conversations · messages<br/>group keys · devices · security"]
+        RT["Socket.IO<br/>delivery · typing · presence"]
+    end
+
+    API --> DB[("MongoDB Atlas<br/>ciphertext only")]
+    RT --> DB
+    API <--> R[("Redis<br/>rate limits · presence · pub/sub")]
+    RT <--> R
+```
+
+| Layer | Tech |
+|---|---|
+| Frontend | React 19, Vite, Bootstrap 5, Socket.IO client, Web Crypto API |
+| Backend | Node.js 22, Express 5, Socket.IO 4 with Redis adapter |
+| Data | MongoDB Atlas (Mongoose 9), Redis (ioredis) |
+| Security | jsonwebtoken, bcryptjs, Helmet, express-rate-limit + rate-limit-redis |
+| Hosting | Vercel (client), Render (API), all on free tiers |
+
+---
+
+## Run it locally
+
+**Prerequisites:** Node.js 20.19+, MongoDB (local or free Atlas), Redis with a password (free Upstash or Aiven works).
 
 ```bash
+git clone https://github.com/brinda410/SecureX.git
+cd SecureX
+
+# API
 cd server
+cp .env.example .env      # fill in MONGODB_URI, JWT_SECRET, REDIS_URL
 npm install
-```
+npm run check:redis       # optional: confirms Redis is reachable
+npm run dev               # http://localhost:5000
 
-### 3. Configure the Backend
-
-Create a `.env` file inside the `server` directory and configure the required environment variables.
-
-See [Environment Configuration](#environment-configuration).
-
-### 4. Start the Backend
-
-```bash
-npm run dev
-```
-
-### 5. Install Frontend Dependencies
-
-Open a separate terminal:
-
-```bash
-cd Secure_Chat_Encryption/client
+# Web app (new terminal)
+cd client
+cp .env.example .env
 npm install
+npm run dev               # http://localhost:5173
 ```
 
-### 6. Configure and Start the Frontend
+Or run everything with Docker: `docker compose up --build`.
 
-Create the frontend `.env` file and configure the backend API URL.
-
-```bash
-npm run dev
-```
-
-Open the local Vite URL displayed in your terminal.
-
----
-
-## Environment Configuration
-
-### Backend Environment
-
-Example configuration:
-
-```env
-PORT=5000
-MONGODB_URI=your_mongodb_connection_string
-JWT_SECRET=your_secure_random_secret
-JWT_ISSUER=securex-api
-JWT_AUDIENCE=securex-client
-CLIENT_URL=http://localhost:5173
-NODE_ENV=development
-```
-
-### Frontend Environment
-
-```env
-VITE_API_URL=http://localhost:5000
-```
-
-**Configuration note:** These are example variable names based on the project's documented setup. Verify them against the actual backend and frontend configuration before deployment. Never commit `.env` files, database credentials, or JWT secrets to GitHub.
-
----
-
-## Running the Application
-
-Once both services are running:
-
-1. Open the frontend in your browser.
-2. Register a new account.
-3. Log in using your credentials.
-4. Open or create a conversation.
-5. Exchange encrypted messages.
-6. Create a group conversation to explore group messaging.
-7. Test supported attachments and message-management features.
-8. Inspect the security panel and encryption-related information.
-
-### Live Demo
-
-**[Open the SecureX Application](https://secure-x-silk.vercel.app/)**
-
-The deployed frontend communicates with the backend hosted on Render. The backend may take additional time to respond after periods of inactivity due to hosting cold starts.
+| Variable | Where | Purpose |
+|---|---|---|
+| `MONGODB_URI` | server | MongoDB connection string |
+| `JWT_SECRET` | server | At least 32 random characters, or auth refuses to work |
+| `REDIS_URL` | server | `rediss://` URL with password |
+| `CLIENT_URL` | server | Allowed CORS origin |
+| `VITE_API_URL` | client | API base, e.g. `http://localhost:5000/api` |
+| `VITE_SOCKET_URL` | client | Socket.IO server URL |
 
 ---
 
 ## Deployment
 
-SecureX uses separate hosting services for its frontend and backend.
-
 | Component | Platform | Link |
 |---|---|---|
-| Frontend | Vercel | [SecureX Live Application](https://secure-x-silk.vercel.app/) |
-| Backend API | Render | [SecureX API](https://securex-oiae.onrender.com/) |
-| Source Code | GitHub | [SecureX Repository](https://github.com/brinda410/SecureX) |
+| Web app | Vercel | [secure-x-silk.vercel.app](https://secure-x-silk.vercel.app/) |
+| API | Render | [securex-oiae.onrender.com](https://securex-oiae.onrender.com/) |
 
-Deployment configuration should include the correct frontend API URL, backend CORS origins, database connection string, and JWT configuration.
-
-Production secrets must be configured through the hosting provider's environment-variable settings rather than committed to the repository.
+Set the variables above in each platform's dashboard. Never commit `.env` files.
 
 ---
 
-## Security Considerations
+## Project structure
 
-SecureX is a security-focused application, but the presence of encryption algorithms alone does not establish complete system security.
-
-The following areas are important when evaluating or extending the implementation:
-
-- Ensure AES-GCM initialization vectors are never reused with the same encryption key.
-- Protect private key material and avoid exposing it through logs or application responses.
-- Validate authorization independently for every protected conversation operation.
-- Restrict file uploads by type, size, and content validation.
-- Avoid exposing sensitive message content through logs, previews, or error responses.
-- Review JWT expiration, signing configuration, and secret management.
-- Test group membership changes and key rotation against unauthorized access scenarios.
-- Conduct security testing against the deployed application.
-
-An independent penetration test and formal cryptographic audit have not been claimed by this documentation.
+```text
+SecureX/
+├── client/
+│   ├── src/
+│   │   ├── components/      # ChatLayout, group management, security panel
+│   │   ├── services/        # REST + Socket.IO clients, attachment workflow
+│   │   └── utils/           # crypto.js (core primitives), message/attachment encryption,
+│   │                        # crypto session, key fingerprints
+│   ├── evals/               # crypto correctness + security evals, benchmark, results/
+│   └── nginx.conf, Dockerfile
+├── server/
+│   ├── controllers/         # auth, conversations, messages, attachments, group keys, devices
+│   ├── middleware/          # JWT auth, admin checks, socket rate limiter
+│   ├── models/              # User, Device, Conversation, Message, GroupKeyState, …
+│   ├── routes/
+│   ├── socket/              # Socket.IO auth + handlers
+│   ├── config/              # MongoDB + Redis
+│   ├── scripts/             # Redis connectivity checks
+│   └── tests/               # JWT + schema security tests
+├── docker-compose.yml
+└── .github/workflows/ci.yml
+```
 
 ---
 
-## Future Enhancements
+## Limitations and roadmap
 
-Potential areas for continued development include:
-
-- Double Ratchet protocol integration.
-- Forward secrecy and post-compromise security.
-- Multi-device key synchronization.
-- Enhanced attachment encryption and secure file handling.
-- Comprehensive automated security testing.
-- Security event monitoring and audit trails.
-- Improved key recovery and device management.
-- Independent cryptographic review and penetration testing.
+- **Forward secrecy** with X3DH + Double Ratchet, so a leaked key can't decrypt the past.
+- **Safety-number verification flow** (QR codes) instead of manual fingerprint comparison.
+- **Multi-device key sync** without exposing the private key to the server.
+- **Integration tests** against a real MongoDB + Redis in CI (Docker services).
+- Split the large `ChatLayout.jsx` into smaller components.
 
 ---
 
 ## License
 
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
-
----
-
-## Deployment Links
-
-Live Application: https://secure-x-silk.vercel.app/
-
-Backend: https://securex-oiae.onrender.com
-
-GitHub Repository: https://github.com/brinda410/Secure_Chat_Encryption
-
----
-
-**SecureX — Privacy by Design. Encryption by Default. Security at Every Layer.**
+[MIT](LICENSE) © Brindashree R

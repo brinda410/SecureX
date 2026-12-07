@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
+import SafetyNumberCard from "./SafetyNumberCard.jsx";
 
 import {
   getMyConversations,
@@ -2954,7 +2955,7 @@ const renderSecurityPanel = () => (
             </p>
           ) : (
             <>
-              <small>SHA-256 Safety Number</small>
+              <small>SHA-256 key fingerprint</small>
 
               <p className="sx-safety-fingerprint">
                 {member.fingerprint}
@@ -3054,11 +3055,17 @@ const renderSecurityPanel = () => (
             {contactKeyInfo.name || "Contact"}
           </strong>
 
-          <small>SHA-256 Safety Number</small>
+          <small>SHA-256 key fingerprint</small>
 
           <p className="sx-safety-fingerprint">
             {contactKeyInfo.fingerprint}
           </p>
+
+          <SafetyNumberCard
+            myUserId={currentUserId}
+            contactUserId={otherParticipantId}
+            contactPublicKey={contactKeyInfo.publicKey}
+          />
 
           {keyTrustStatus === "VERIFIED" && (
             <strong style={{ color: "#00e676" }}>

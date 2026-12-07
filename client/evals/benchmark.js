@@ -19,6 +19,9 @@ import {
     encryptFileForRecipients,
     decryptFile
 } from "../src/utils/crypto.js";
+import { createIdentity, createPreKeys, initiate, respond } from "../src/utils/protocol/x3dh.js";
+import { initAlice, initBob, encrypt as ratchetEncrypt, decrypt as ratchetDecrypt } from "../src/utils/protocol/doubleRatchet.js";
+import { computeSafetyNumber } from "../src/utils/protocol/safetyNumber.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const quick = process.argv.includes("--quick");
@@ -61,7 +64,8 @@ const results = {
     messages: [],
     rsa: {},
     groupFanOut: [],
-    attachments: []
+    attachments: [],
+    protocol: {}
 };
 
 console.log(`SecureX benchmark on ${results.machine.cpu} (${results.machine.cores} cores), Node ${process.version}\n`);
@@ -148,6 +152,49 @@ for (const size of [1024 * 1024, 10 * 1024 * 1024]) {
     console.log(`attachment ${fmtSize(size)} encrypt p50 ${ms(enc.p50)} ms, decrypt p50 ${ms(dec.p50)} ms`);
 }
 
+// 5. Forward-secrecy protocol
+{
+    const alice = await createIdentity();
+    const bob = await createIdentity();
+    let session;
+
+    const handshake = await measure(quick ? 5 : 50, async () => {
+        const { store, bundle } = await createPreKeys(bob, 1);
+        const a = await initiate(alice, bundle);
+        const b = await respond(bob, store, a.initialMessage);
+        session = {
+            alice: await initAlice(a.sharedKey, bundle.signedPreKey),
+            bob: initBob(b.sharedKey, store.signedPreKey),
+            adA: a.associatedData,
+            adB: b.associatedData
+        };
+    });
+
+    const sameChain = await measure(quick ? 50 : 1000, async () => {
+        const packet = await ratchetEncrypt(session.alice, "hello there", session.adA);
+        await ratchetDecrypt(session.bob, packet, session.adB);
+    });
+
+    const withDhStep = await measure(quick ? 20 : 300, async () => {
+        await ratchetDecrypt(session.alice, await ratchetEncrypt(session.bob, "ping", session.adB), session.adA);
+        await ratchetDecrypt(session.bob, await ratchetEncrypt(session.alice, "pong", session.adA), session.adB);
+    });
+
+    const safety = await measure(quick ? 2 : 10, () => computeSafetyNumber(
+        { userId: "a", publicKey: alice.identityKey.publicKey },
+        { userId: "b", publicKey: bob.identityKey.publicKey }
+    ), 1);
+
+    results.protocol = {
+        handshakeP50: handshake.p50,
+        ratchetMessageP50: sameChain.p50,
+        ratchetMessageP95: sameChain.p95,
+        roundTripWithDhP50: withDhStep.p50 / 2,
+        safetyNumberP50: safety.p50
+    };
+    console.log(`X3DH handshake p50 ${ms(handshake.p50)} ms, ratchet message p50 ${ms(sameChain.p50)} ms, safety number ${ms(safety.p50)} ms`);
+}
+
 // Write results
 const md = [
     `Measured on ${results.machine.cpu} (${results.machine.cores} cores), ${results.machine.platform}, Node ${results.machine.node}, ${results.machine.date}.`,
@@ -180,6 +227,15 @@ const md = [
     "| File size | Encrypt p50 | Decrypt p50 | Throughput |",
     "|---|---:|---:|---:|",
     ...results.attachments.map((r) => `| ${fmtSize(r.size)} | ${ms(r.encryptP50)} ms | ${ms(r.decryptP50)} ms | ${r.throughputMBs.toFixed(0)} MB/s |`),
+    "",
+    "**Forward-secrecy protocol (X3DH + Double Ratchet, X25519 / HKDF / AES-GCM)**",
+    "",
+    "| Operation | p50 | When it happens |",
+    "|---|---:|---|",
+    `| X3DH handshake (prekeys + both sides) | ${ms(results.protocol.handshakeP50)} ms | Once per new conversation |`,
+    `| Ratchet message, encrypt + decrypt | ${ms(results.protocol.ratchetMessageP50)} ms | Every message in a run from one sender |`,
+    `| Ratchet message with a DH ratchet step | ${ms(results.protocol.roundTripWithDhP50)} ms | First message after the other person replied |`,
+    `| Safety number (5,200 × SHA-512 per side) | ${ms(results.protocol.safetyNumberP50)} ms | When a user opens "Verify" |`,
     ""
 ].join("\n");
 

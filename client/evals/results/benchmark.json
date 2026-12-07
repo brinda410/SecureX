@@ -9,96 +9,103 @@
   "messages": [
     {
       "size": 100,
-      "encryptP50": 0.049011,
-      "encryptP95": 0.088138,
-      "decryptP50": 0.043502,
-      "decryptP95": 0.068968,
-      "roundTripsPerSec": 9539.185418813258,
+      "encryptP50": 0.052859,
+      "encryptP95": 0.120788,
+      "decryptP50": 0.048587,
+      "decryptP95": 0.076353,
+      "roundTripsPerSec": 8361.18436878925,
       "overheadBytes": 28
     },
     {
       "size": 1024,
-      "encryptP50": 0.062198,
-      "encryptP95": 0.121506,
-      "decryptP50": 0.042214,
-      "decryptP95": 0.068142,
-      "roundTripsPerSec": 8288.669973326563,
+      "encryptP50": 0.066198,
+      "encryptP95": 0.147459,
+      "decryptP50": 0.046094,
+      "decryptP95": 0.073767,
+      "roundTripsPerSec": 7679.168280955832,
       "overheadBytes": 28
     },
     {
       "size": 16384,
-      "encryptP50": 0.488243,
-      "encryptP95": 0.759869,
-      "decryptP50": 0.072473,
-      "decryptP95": 0.125561,
-      "roundTripsPerSec": 1606.2991780440218,
+      "encryptP50": 0.530773,
+      "encryptP95": 0.955424,
+      "decryptP50": 0.07487,
+      "decryptP95": 0.130459,
+      "roundTripsPerSec": 1407.9256768424943,
       "overheadBytes": 28
     },
     {
       "size": 262144,
-      "encryptP50": 9.887821,
-      "encryptP95": 10.458955,
-      "decryptP50": 0.908703,
-      "decryptP95": 1.115074,
-      "roundTripsPerSec": 91.49774698784245,
+      "encryptP50": 9.060878,
+      "encryptP95": 10.53223,
+      "decryptP50": 0.895796,
+      "decryptP95": 1.654436,
+      "roundTripsPerSec": 97.80397172442184,
       "overheadBytes": 28
     },
     {
       "size": 1048576,
-      "encryptP50": 40.916882,
-      "encryptP95": 43.490889,
-      "decryptP50": 3.546272,
-      "decryptP95": 4.789259,
-      "roundTripsPerSec": 22.409514691267283,
+      "encryptP50": 36.751835,
+      "encryptP95": 41.348882,
+      "decryptP50": 3.37748,
+      "decryptP95": 4.684289,
+      "roundTripsPerSec": 24.56402846050043,
       "overheadBytes": 28
     }
   ],
   "rsa": {
-    "keyGenP50": 178.447052,
-    "keyGenP95": 364.044444,
-    "wrapP50": 0.105408,
-    "unwrapP50": 1.00823,
-    "unlockP50": 79.584429
+    "keyGenP50": 100.639387,
+    "keyGenP95": 350.64307,
+    "wrapP50": 0.108315,
+    "unwrapP50": 0.886625,
+    "unlockP50": 79.778083
   },
   "groupFanOut": [
     {
       "members": 2,
-      "p50": 0.230914,
-      "p95": 0.323989
+      "p50": 0.232463,
+      "p95": 0.333131
     },
     {
       "members": 5,
-      "p50": 0.337489,
-      "p95": 0.465604
+      "p50": 0.370047,
+      "p95": 0.937961
     },
     {
       "members": 10,
-      "p50": 0.533446,
-      "p95": 0.840564
+      "p50": 0.49152,
+      "p95": 0.865338
     },
     {
       "members": 25,
-      "p50": 1.159637,
-      "p95": 2.065384
+      "p50": 0.945079,
+      "p95": 1.199184
     },
     {
       "members": 50,
-      "p50": 2.484911,
-      "p95": 3.964131
+      "p50": 1.772408,
+      "p95": 2.715071
     }
   ],
   "attachments": [
     {
       "size": 1048576,
-      "encryptP50": 2.85826,
-      "decryptP50": 2.478163,
-      "throughputMBs": 187.39144179537493
+      "encryptP50": 2.45079,
+      "decryptP50": 2.092865,
+      "throughputMBs": 220.08713249575504
     },
     {
       "size": 10485760,
-      "encryptP50": 13.987536,
-      "decryptP50": 18.555858,
-      "throughputMBs": 307.2820247328844
+      "encryptP50": 10.223844,
+      "decryptP50": 18.699495,
+      "throughputMBs": 345.74154802804753
     }
-  ]
+  ],
+  "protocol": {
+    "handshakeP50": 1.669824,
+    "ratchetMessageP50": 0.444327,
+    "ratchetMessageP95": 0.558037,
+    "roundTripWithDhP50": 0.772581,
+    "safetyNumberP50": 205.973064
+  }
 }
